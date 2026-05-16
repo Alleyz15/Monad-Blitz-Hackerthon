@@ -1,0 +1,36 @@
+node_modules/
+.env
+cache/
+artifacts/
+typechain/
+typechain-types/
+coverage/
+coverage.json
+.DS_Store
+
+# Hardhat
+.openzeppelin/
+
+# Backend
+backend/data/
+backend/uploads/
+*.sqlite
+*.sqlite3
+*.db
+
+# Next.js
+.next/
+out/
+.vercel
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor
+.vscode/
+.idea/
+
+# Deployment artifacts
+deployments.json
