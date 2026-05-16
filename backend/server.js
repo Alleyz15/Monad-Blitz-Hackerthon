@@ -4,7 +4,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { ethers } = require("ethers");
-const { verifyTask } = require("./taskVerifier");
+const { verifyTaskWithGemini } = require("./taskVerifier");
 
 const PORT = Number(process.env.BACKEND_PORT || process.argv[2] || 4000);
 const NETWORK = process.env.BACKEND_NETWORK || process.env.NEXT_PUBLIC_NETWORK || "monadTestnet";
@@ -94,7 +94,7 @@ async function buildSignedVerdict(body) {
     );
   }
 
-  const result = verifyTask(Number(taskId), answer);
+  const result = await verifyTaskWithGemini(Number(taskId), answer);
   const verdict = {
     taskId: BigInt(taskId),
     participant,

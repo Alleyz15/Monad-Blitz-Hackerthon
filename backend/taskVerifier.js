@@ -1,4 +1,5 @@
 const PASS_THRESHOLD = 65;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 const TASK_RULES = {
   1: {
@@ -83,7 +84,110 @@ function verifyTask(taskId, answer) {
   };
 }
 
+function buildGeminiPrompt(taskId, rule, answer) {
+  return [
+    "You are the official AI verifier for Tyeso's Web3 education platform.",
+    "Score the participant submission against the task rubric.",
+    "Return only valid JSON with this exact shape:",
+    '{"score":75,"passed":true,"reason":"short reason"}',
+    "",
+    `Task ID: ${taskId}`,
+    `Task type: ${rule.type}`,
+    `Pass threshold: ${PASS_THRESHOLD}/100`,
+    `Minimum useful length: ${rule.minWords} words`,
+    `Important concepts: ${(rule.keywords || []).join(", ")}`,
+    "",
+    "Scoring rules:",
+    "- 0-40: missing, irrelevant, copied, or unsafe.",
+    "- 41-64: partially correct but too shallow to pass.",
+    "- 65-84: correct enough, clear, and relevant.",
+    "- 85-100: strong explanation with useful details/examples.",
+    "- Do not pass empty, spammy, or unrelated answers.",
+    "- For task 5, accept a plausible transaction hash/reflection but mention if visual proof still needs admin review.",
+    "",
+    "Participant submission:",
+    answer,
+  ].join("\n");
+}
+
+function parseGeminiJson(text) {
+  const trimmed = String(text || "").trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const raw = fenced ? fenced[1].trim() : trimmed;
+  const jsonText = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+  const parsed = JSON.parse(jsonText);
+  const score = Math.max(0, Math.min(100, Math.round(Number(parsed.score))));
+  if (!Number.isFinite(score)) {
+    throw new Error("Gemini returned an invalid score");
+  }
+
+  return {
+    score,
+    passed: Boolean(parsed.passed) && score >= PASS_THRESHOLD,
+    reason: String(parsed.reason || "Gemini completed verification.").slice(0, 280),
+  };
+}
+
+async function verifyTaskWithGemini(taskId, answer) {
+  const rule = TASK_RULES[Number(taskId)];
+  if (!rule) {
+    throw new Error("Unknown task");
+  }
+
+  if (!rule.requiresAI) {
+    return verifyTask(taskId, answer);
+  }
+
+  if (!process.env.GEMINI_API_KEY) {
+    return {
+      ...verifyTask(taskId, answer),
+      reason: "Gemini API key missing, used local rubric fallback.",
+    };
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": process.env.GEMINI_API_KEY,
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: buildGeminiPrompt(taskId, rule, answer) }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    return {
+      ...verifyTask(taskId, answer),
+      reason: `Gemini unavailable, used local rubric fallback. ${detail.slice(0, 120)}`,
+    };
+  }
+
+  const payload = await response.json();
+  const text = payload.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text || "")
+    .join("\n");
+  const result = parseGeminiJson(text);
+
+  return {
+    ...result,
+    verdictType: result.passed ? "ai_pass" : "ai_fail",
+  };
+}
+
 module.exports = {
   PASS_THRESHOLD,
   verifyTask,
+  verifyTaskWithGemini,
 };

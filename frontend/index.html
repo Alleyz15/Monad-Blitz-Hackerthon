@@ -18,9 +18,17 @@
         </div>
 
         <nav class="tabs" aria-label="Main navigation">
-          <button class="tab active" data-view="learn">Tasks</button>
-          <button class="tab" data-view="rewards">Rewards</button>
-          <button class="tab" data-view="admin">Admin</button>
+          <div class="role-switch" aria-label="Actor mode">
+            <button id="participantModeBtn" class="role-btn active" type="button" data-role="participant">
+              Participant
+            </button>
+            <button id="adminModeBtn" class="role-btn" type="button" data-role="admin">
+              Admin
+            </button>
+          </div>
+          <button class="tab active participant-tab" data-view="learn">Tasks</button>
+          <button class="tab participant-tab" data-view="rewards">Rewards</button>
+          <button class="tab admin-tab hidden" data-view="admin">Admin Console</button>
         </nav>
 
         <div class="network-box">
@@ -47,13 +55,17 @@
             <span>Tasks</span>
             <strong id="taskCount">0</strong>
           </div>
-          <div class="stat">
+          <div class="stat participant-stat">
             <span>TASK Balance</span>
             <strong id="taskBalance">-</strong>
           </div>
-          <div class="stat">
+          <div class="stat participant-stat">
             <span>NFT Badges</span>
             <strong id="badgeBalance">-</strong>
+          </div>
+          <div class="stat admin-stat hidden">
+            <span>Admin Wallet</span>
+            <strong id="adminStatus">-</strong>
           </div>
           <div class="stat">
             <span>Oracle</span>
@@ -62,6 +74,7 @@
         </section>
 
         <section id="learnView" class="view active">
+          <div id="participantGate" class="result-box hidden"></div>
           <div class="split-layout">
             <section>
               <div class="section-head">
@@ -94,6 +107,7 @@
         </section>
 
         <section id="adminView" class="view">
+          <div id="adminGate" class="result-box hidden"></div>
           <div class="admin-grid">
             <form id="publishForm" class="tool-panel">
               <h2>Publish Task</h2>

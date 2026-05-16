@@ -28,7 +28,13 @@ const NFT_ABI = [
 
 const state = {
   networkKey: DEFAULT_NETWORK,
+  role: localStorage.getItem("tyeso:role") || "participant",
   account: "",
+  roleConnected: {
+    participant: false,
+    admin: false,
+  },
+  owner: "",
   provider: null,
   signer: null,
   contracts: null,
@@ -151,9 +157,37 @@ async function initialiseContracts() {
     taskCoin: new ethers.Contract(taskCoin, ERC20_ABI, runner),
     tyesoNft: new ethers.Contract(tyesoNft, NFT_ABI, runner),
   };
+  state.owner = await state.contracts.platform.owner();
 
   $("contractStatus").textContent = `Contracts ready`;
   $("contractStatus").className = "status-pill";
+}
+
+function isAdminWallet() {
+  return Boolean(
+    state.account &&
+    state.owner &&
+    state.account.toLowerCase() === state.owner.toLowerCase()
+  );
+}
+
+async function currentOracle() {
+  if (!state.contracts) {
+    return "";
+  }
+  return state.contracts.platform.oracle();
+}
+
+async function isOracleWallet() {
+  if (!state.account || !state.contracts) {
+    return false;
+  }
+  const oracle = await currentOracle();
+  return state.account.toLowerCase() === oracle.toLowerCase();
+}
+
+async function isParticipantWallet() {
+  return Boolean(state.account) && !isAdminWallet() && !(await isOracleWallet());
 }
 
 async function connectWallet() {
@@ -162,9 +196,33 @@ async function connectWallet() {
     return;
   }
 
-  state.provider = new ethers.BrowserProvider(window.ethereum);
-  const accounts = await state.provider.send("eth_requestAccounts", []);
-  state.account = accounts[0] || "";
+  try {
+    state.provider = new ethers.BrowserProvider(window.ethereum);
+    const accounts = await state.provider.send("eth_requestAccounts", []);
+    await setActiveAccount(accounts[0] || "");
+  } catch (err) {
+    setWalletButton("Connect failed", true);
+    $("contractStatus").textContent = "Contracts ready";
+    $("contractStatus").className = "status-pill";
+    const gate = state.role === "admin" ? $("adminGate") : $("participantGate");
+    if (gate) {
+      setResult(gate, err.shortMessage || err.message || "Wallet connection failed.", true);
+    }
+  }
+}
+
+async function setActiveAccount(account) {
+  state.account = account;
+  state.roleConnected.participant = false;
+  state.roleConnected.admin = false;
+
+  if (!state.account) {
+    state.signer = null;
+    updateWalletButtonForRole();
+    resetRoleStats();
+    return;
+  }
+
   state.signer = await state.provider.getSigner();
   const walletNetwork = await state.provider.getNetwork();
   const walletNetworkKey = networkKeyForChain(walletNetwork.chainId);
@@ -173,9 +231,55 @@ async function connectWallet() {
     localStorage.setItem("tyeso:network", state.networkKey);
     $("networkSelect").value = state.networkKey;
   }
-  $("connectBtn").textContent = short(state.account);
+
+  setWalletButton(short(state.account));
   await initialiseContracts();
+  await markRoleConnection();
   await refreshAll();
+}
+
+async function markRoleConnection() {
+  if (state.role === "admin") {
+    state.roleConnected.admin = isAdminWallet();
+    if (!state.roleConnected.admin) {
+      setWalletButton("Wrong wallet", true);
+    }
+    return;
+  }
+
+  state.roleConnected.participant = await isParticipantWallet();
+  if (!state.roleConnected.participant) {
+    setWalletButton("Wrong wallet", true);
+  }
+}
+
+function isRoleConnected(role = state.role) {
+  return Boolean(state.roleConnected[role]);
+}
+
+function setWalletButton(label, isError = false) {
+  $("connectBtn").textContent = label;
+  $("connectBtn").classList.toggle("wallet-error", isError);
+}
+
+function updateWalletButtonForRole() {
+  if (!state.account || !isRoleConnected()) {
+    setWalletButton(state.role === "admin" ? "Connect Admin" : "Connect Participant");
+    return;
+  }
+  setWalletButton(short(state.account));
+}
+
+function resetRoleStats() {
+  if (state.role === "participant" && !isRoleConnected("participant")) {
+    $("taskBalance").textContent = "-";
+    $("badgeBalance").textContent = "-";
+    $("oracleStatus").textContent = "-";
+  }
+  if (state.role === "admin" && !isRoleConnected("admin")) {
+    $("adminStatus").textContent = "Not connected";
+    $("adminStatus").classList.add("admin-warn");
+  }
 }
 
 async function switchWalletNetwork() {
@@ -300,6 +404,7 @@ function selectTask(taskId) {
   }
 
   renderTasks();
+  updateParticipantGate();
 }
 
 function localScore(task, answer) {
@@ -350,6 +455,10 @@ async function submitWork(event) {
     setResult($("submissionResult"), "Connect a wallet and make sure contract addresses are loaded first.", true);
     return;
   }
+  if (!isRoleConnected("participant") || !(await isParticipantWallet())) {
+    setResult($("submissionResult"), "Switch MetaMask to a participant wallet before submitting tasks.", true);
+    return;
+  }
 
   const form = new FormData(event.currentTarget);
   const answer = String(form.get("answer") || "");
@@ -394,6 +503,7 @@ async function refreshBalances() {
     $("taskBalance").textContent = "-";
     $("badgeBalance").textContent = "-";
     $("oracleStatus").textContent = "-";
+    $("adminStatus").textContent = "-";
     return;
   }
 
@@ -403,9 +513,26 @@ async function refreshBalances() {
     state.contracts.platform.oracle(),
   ]);
 
-  $("taskBalance").textContent = ethers.formatUnits(taskBalance, 18);
-  $("badgeBalance").textContent = badgeBalance.toString();
-  $("oracleStatus").textContent = state.account.toLowerCase() === oracle.toLowerCase() ? "You" : short(oracle);
+  if (isRoleConnected("participant")) {
+    $("taskBalance").textContent = ethers.formatUnits(taskBalance, 18);
+    $("badgeBalance").textContent = badgeBalance.toString();
+  } else {
+    $("taskBalance").textContent = "-";
+    $("badgeBalance").textContent = "-";
+  }
+  if (isRoleConnected()) {
+    $("oracleStatus").textContent = state.account.toLowerCase() === oracle.toLowerCase() ? "You" : short(oracle);
+  } else {
+    $("oracleStatus").textContent = "-";
+  }
+  if (isRoleConnected("admin") && isAdminWallet()) {
+    $("adminStatus").textContent = "Connected";
+  } else {
+    $("adminStatus").textContent = "Not connected";
+  }
+  $("adminStatus").classList.toggle("admin-warn", !isRoleConnected("admin") || !isAdminWallet());
+  updateAdminGate();
+  await updateParticipantGate();
 }
 
 async function renderRewards() {
@@ -439,6 +566,10 @@ async function handlePublish(event) {
   event.preventDefault();
   const form = Object.fromEntries(new FormData(event.currentTarget));
   if (!state.contracts) return;
+  if (!isRoleConnected("admin") || !isAdminWallet()) {
+    setResult($("adminResult"), `Switch to admin wallet ${short(state.owner)} first.`, true);
+    return;
+  }
 
   try {
     const deadline = form.deadline ? Math.floor(new Date(form.deadline).getTime() / 1000) : 0;
@@ -467,6 +598,10 @@ async function handleFund(event) {
   event.preventDefault();
   const form = Object.fromEntries(new FormData(event.currentTarget));
   if (!state.contracts) return;
+  if (!isRoleConnected("admin") || !isAdminWallet()) {
+    setResult($("adminResult"), `Switch to admin wallet ${short(state.owner)} first.`, true);
+    return;
+  }
 
   try {
     const tx = await state.contracts.platform.fundTask(form.taskId, ethers.parseUnits(form.amount, 18));
@@ -483,6 +618,10 @@ async function handleOverride(event) {
   event.preventDefault();
   const form = Object.fromEntries(new FormData(event.currentTarget));
   if (!state.contracts) return;
+  if (!isRoleConnected("admin") || !isAdminWallet()) {
+    setResult($("adminResult"), `Switch to admin wallet ${short(state.owner)} first.`, true);
+    return;
+  }
 
   try {
     const tx = await state.contracts.platform.adminOverride(
@@ -519,18 +658,136 @@ function escapeHtml(value) {
 function bindTabs() {
   document.querySelectorAll(".tab").forEach((button) => {
     button.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((item) => item.classList.remove("active"));
-      document.querySelectorAll(".view").forEach((item) => item.classList.remove("active"));
-      button.classList.add("active");
-      $(`${button.dataset.view}View`).classList.add("active");
-      $("viewTitle").textContent = button.textContent;
-      $("viewSubtitle").textContent = button.dataset.view === "admin"
-        ? "Publish tasks, fund escrow, and review borderline submissions."
-        : button.dataset.view === "rewards"
-          ? "Track TASK payments and NFT badges for the connected wallet."
-          : "Complete tasks, verify your work, and claim TASK rewards.";
+      activateView(button.dataset.view);
     });
   });
+}
+
+function activateView(view) {
+  document.querySelectorAll(".tab").forEach((item) => {
+    item.classList.toggle("active", item.dataset.view === view);
+  });
+  document.querySelectorAll(".view").forEach((item) => item.classList.remove("active"));
+  $(`${view}View`).classList.add("active");
+
+  const titles = {
+    learn: ["Tasks", "Complete tasks, verify your work, and claim TASK rewards."],
+    rewards: ["Rewards", "Track TASK payments and NFT badges for the connected wallet."],
+    admin: ["Admin Console", "Publish tasks, fund escrow, and review borderline submissions."],
+  };
+  $("viewTitle").textContent = titles[view][0];
+  $("viewSubtitle").textContent = titles[view][1];
+}
+
+function applyRole(role) {
+  state.role = role;
+  localStorage.setItem("tyeso:role", role);
+
+  document.querySelectorAll(".role-btn").forEach((button) => {
+    button.classList.toggle("active", button.dataset.role === role);
+  });
+
+  document.querySelectorAll(".participant-tab").forEach((item) => {
+    item.classList.toggle("hidden", role !== "participant");
+  });
+  document.querySelectorAll(".admin-tab").forEach((item) => {
+    item.classList.toggle("hidden", role !== "admin");
+  });
+  document.querySelectorAll(".participant-stat").forEach((item) => {
+    item.classList.toggle("hidden", role !== "participant");
+  });
+  document.querySelectorAll(".admin-stat").forEach((item) => {
+    item.classList.toggle("hidden", role !== "admin");
+  });
+
+  activateView(role === "admin" ? "admin" : "learn");
+  updateWalletButtonForRole();
+  resetRoleStats();
+  updateAdminGate();
+  updateParticipantGate();
+}
+
+function updateAdminGate() {
+  const gate = $("adminGate");
+  if (!gate || state.role !== "admin") {
+    return;
+  }
+
+  if (!state.account || !isRoleConnected("admin")) {
+    setResult(gate, "Connect the admin wallet to use admin actions.", true);
+    setAdminFormsDisabled(true);
+    return;
+  }
+
+  if (!isAdminWallet()) {
+    setResult(gate, `Connected wallet is not admin. Switch to ${short(state.owner)}.`, true);
+    setAdminFormsDisabled(true);
+    return;
+  }
+
+  setResult(gate, `Admin wallet connected: ${short(state.account)}`);
+  setAdminFormsDisabled(false);
+}
+
+function setAdminFormsDisabled(disabled) {
+  document
+    .querySelectorAll("#adminView input, #adminView select, #adminView textarea, #adminView button")
+    .forEach((input) => {
+      input.disabled = disabled;
+    });
+}
+
+async function updateParticipantGate() {
+  const gate = $("participantGate");
+  if (!gate || state.role !== "participant") {
+    return;
+  }
+
+  if (!state.account || !isRoleConnected("participant")) {
+    setResult(gate, "Connect a participant wallet to submit tasks.");
+    setParticipantActionsDisabled(true);
+    return;
+  }
+
+  if (isAdminWallet()) {
+    setResult(
+      gate,
+      `This is the admin wallet ${short(state.account)}. Switch MetaMask to a separate participant wallet.`,
+      true
+    );
+    setParticipantActionsDisabled(true);
+    return;
+  }
+
+  if (await isOracleWallet()) {
+    setResult(
+      gate,
+      `This is the oracle wallet ${short(state.account)}. Switch MetaMask to a participant wallet.`,
+      true
+    );
+    setParticipantActionsDisabled(true);
+    return;
+  }
+
+  setResult(gate, `Participant wallet connected: ${short(state.account)}`);
+  setParticipantActionsDisabled(false);
+}
+
+function setParticipantActionsDisabled(disabled) {
+  const selectedTask = state.tasks.find((task) => task.id === state.selectedTaskId);
+  $("submitWorkBtn").disabled = disabled || !selectedTask || !selectedTask.active;
+  document
+    .querySelectorAll("#submissionForm select, #submissionForm textarea")
+    .forEach((input) => {
+      input.disabled = disabled;
+    });
+}
+
+function bindRoleSwitch() {
+  document.querySelectorAll(".role-btn").forEach((button) => {
+    button.addEventListener("click", () => applyRole(button.dataset.role));
+  });
+  applyRole(state.role);
 }
 
 function bindNetworkSelect() {
@@ -550,9 +807,26 @@ function bindNetworkSelect() {
   });
 }
 
+function bindWalletEvents() {
+  if (!window.ethereum) {
+    return;
+  }
+
+  window.ethereum.on("accountsChanged", async (accounts) => {
+    state.provider = new ethers.BrowserProvider(window.ethereum);
+    await setActiveAccount(accounts[0] || "");
+  });
+
+  window.ethereum.on("chainChanged", () => {
+    window.location.reload();
+  });
+}
+
 async function boot() {
   bindTabs();
+  bindRoleSwitch();
   bindNetworkSelect();
+  bindWalletEvents();
   $("connectBtn").addEventListener("click", connectWallet);
   $("switchNetworkBtn").addEventListener("click", switchWalletNetwork);
   $("refreshBtn").addEventListener("click", refreshAll);

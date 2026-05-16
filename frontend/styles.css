@@ -82,6 +82,30 @@ button {
   gap: 8px;
 }
 
+.role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  margin-bottom: 6px;
+}
+
+.role-btn {
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 10px;
+  color: #cbd5e1;
+  background: transparent;
+  font-weight: 700;
+}
+
+.role-btn.active {
+  background: #f8fafc;
+  color: #14213d;
+}
+
 .tab {
   border: 1px solid transparent;
   border-radius: 8px;
@@ -180,6 +204,10 @@ h2 {
   background: var(--accent-strong);
 }
 
+.primary-btn.wallet-error {
+  background: var(--bad);
+}
+
 .primary-btn:disabled {
   background: #9aa4b2;
   cursor: not-allowed;
@@ -250,6 +278,10 @@ h2 {
 
 .stat strong {
   font-size: 1.4rem;
+}
+
+.admin-warn {
+  color: var(--bad);
 }
 
 .view {
