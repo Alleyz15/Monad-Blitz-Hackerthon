@@ -20,6 +20,25 @@ async function main() {
     }
   }
 
+  if (!hre.ethers.isAddress(oracleAddress)) {
+    throw new Error("ORACLE_ADDRESS must be a valid 0x wallet address");
+  }
+
+  if (deployer.address.toLowerCase() === oracleAddress.toLowerCase()) {
+    throw new Error(
+      "Admin deployer and ORACLE_ADDRESS must be different wallets. Use PRIVATE_KEY for the admin wallet and ORACLE_ADDRESS for a separate oracle wallet."
+    );
+  }
+
+  const deployerBalance = await hre.ethers.provider.getBalance(
+    deployer.address
+  );
+  if (deployerBalance === 0n) {
+    throw new Error(
+      `${deployer.address} has 0 native tokens on ${networkName}. Fund this admin wallet with testnet MON before deploying.`
+    );
+  }
+
   console.log(`Deploying contracts to ${networkName}...`);
   console.log(`Deployer: ${deployer.address}`);
   console.log(`Oracle:   ${oracleAddress}`);

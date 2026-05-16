@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tyeso Web3 Education</title>
+    <link rel="stylesheet" href="/frontend/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">T</div>
+          <div>
+            <strong>Tyeso</strong>
+            <span>Web3 Education</span>
+          </div>
+        </div>
+
+        <nav class="tabs" aria-label="Main navigation">
+          <button class="tab active" data-view="learn">Tasks</button>
+          <button class="tab" data-view="rewards">Rewards</button>
+          <button class="tab" data-view="admin">Admin</button>
+        </nav>
+
+        <div class="network-box">
+          <label for="networkSelect">Network</label>
+          <select id="networkSelect"></select>
+          <button id="switchNetworkBtn" class="ghost-btn" type="button">Switch Wallet</button>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <h1 id="viewTitle">Tasks</h1>
+            <p id="viewSubtitle">Complete tasks, verify your work, and claim TASK rewards.</p>
+          </div>
+          <div class="wallet-panel">
+            <span id="contractStatus" class="status-pill muted">Contracts loading</span>
+            <button id="connectBtn" class="primary-btn" type="button">Connect Wallet</button>
+          </div>
+        </header>
+
+        <section class="stats-grid" aria-label="Platform stats">
+          <div class="stat">
+            <span>Tasks</span>
+            <strong id="taskCount">0</strong>
+          </div>
+          <div class="stat">
+            <span>TASK Balance</span>
+            <strong id="taskBalance">-</strong>
+          </div>
+          <div class="stat">
+            <span>NFT Badges</span>
+            <strong id="badgeBalance">-</strong>
+          </div>
+          <div class="stat">
+            <span>Oracle</span>
+            <strong id="oracleStatus">-</strong>
+          </div>
+        </section>
+
+        <section id="learnView" class="view active">
+          <div class="split-layout">
+            <section>
+              <div class="section-head">
+                <h2>Season Tasks</h2>
+                <button id="refreshBtn" class="icon-btn" type="button" title="Refresh">Refresh</button>
+              </div>
+              <div id="taskList" class="task-list"></div>
+            </section>
+
+            <section class="tool-panel">
+              <h2 id="taskTitle">Select a task</h2>
+              <p id="taskPrompt" class="muted-text">Choose a task to see instructions and submit work.</p>
+              <form id="submissionForm" class="submission-form">
+                <div id="submissionFields"></div>
+                <button id="submitWorkBtn" class="primary-btn full" type="submit" disabled>
+                  Verify and Claim
+                </button>
+              </form>
+              <div id="submissionResult" class="result-box hidden"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="rewardsView" class="view">
+          <div class="section-head">
+            <h2>Wallet Rewards</h2>
+            <button id="refreshRewardsBtn" class="ghost-btn" type="button">Refresh</button>
+          </div>
+          <div id="rewardList" class="reward-list"></div>
+        </section>
+
+        <section id="adminView" class="view">
+          <div class="admin-grid">
+            <form id="publishForm" class="tool-panel">
+              <h2>Publish Task</h2>
+              <input name="title" placeholder="Task title" required />
+              <select name="submissionType">
+                <option value="survey">Survey</option>
+                <option value="quiz">Quiz</option>
+                <option value="essay">Essay</option>
+                <option value="report">Report</option>
+                <option value="assignment">Assignment</option>
+              </select>
+              <label class="check-row">
+                <input name="requiresAI" type="checkbox" />
+                Requires AI review
+              </label>
+              <input name="rewardCoins" type="number" min="1" step="1" placeholder="Reward TASK" required />
+              <input name="deadline" type="datetime-local" />
+              <input name="season" value="Season 1" required />
+              <input name="theme" value="Web3 Education" required />
+              <textarea name="contentSeed" placeholder="Instructions/rubric seed" required></textarea>
+              <button class="primary-btn full" type="submit">Publish</button>
+            </form>
+
+            <form id="fundForm" class="tool-panel">
+              <h2>Fund Escrow</h2>
+              <input name="taskId" type="number" min="1" placeholder="Task ID" required />
+              <input name="amount" type="number" min="1" step="1" placeholder="Amount TASK" required />
+              <button class="primary-btn full" type="submit">Fund Task</button>
+            </form>
+
+            <form id="overrideForm" class="tool-panel">
+              <h2>Manual Review</h2>
+              <input name="taskId" type="number" min="1" placeholder="Task ID" required />
+              <input name="participant" placeholder="Participant 0x address" required />
+              <select name="decision">
+                <option value="accept">Accept</option>
+                <option value="reject">Reject</option>
+              </select>
+              <textarea name="reason" placeholder="Reason" required></textarea>
+              <button class="primary-btn full" type="submit">Submit Decision</button>
+            </form>
+          </div>
+          <div id="adminResult" class="result-box hidden"></div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/node_modules/ethers/dist/ethers.umd.min.js"></script>
+    <script type="module" src="/frontend/app.js"></script>
+  </body>
+</html>

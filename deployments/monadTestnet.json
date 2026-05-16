@@ -1,0 +1,10 @@
+{
+  "network": "monadTestnet",
+  "chainId": 10143,
+  "deployer": "0x8e9EA6876Aebc2918786c8B4Cb4F72F9485a88A9",
+  "oracle": "0xB7668a82c79B6C3E8d344bF4174ef42342886915",
+  "taskCoin": "0x18657Fd16B7ff55f919896dabb43AB1f8b3696b4",
+  "tyesoNft": "0x1090E08382a03817884b2aaeE129d26C7589Df25",
+  "tyesoPlatform": "0x593b26274A1eF2421DF46c68D9a23B37e7df57A5",
+  "updatedAt": "2026-05-16T09:38:19.242Z"
+}

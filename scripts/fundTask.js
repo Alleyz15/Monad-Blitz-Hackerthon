@@ -43,7 +43,8 @@ async function main() {
   const amountArg = getArgValue("--amount");
   const maxParticipantsArg =
     getArgValue("--max-participants") || process.env.MAX_PARTICIPANTS;
-  const fundAll = process.argv.includes("--all");
+  const fundAll =
+    process.argv.includes("--all") || process.env.FUND_ALL === "true";
   const dryRun = process.argv.includes("--dry-run");
 
   if (taskIdArg && amountArg) {

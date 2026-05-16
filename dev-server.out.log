@@ -1,0 +1,6 @@
+
+> tyeso-platform@0.1.0 dev
+> node scripts/dev.js
+
+[frontend] Tyeso frontend: http://127.0.0.1:3001
+[backend] Tyeso backend oracle: http://127.0.0.1:4000
